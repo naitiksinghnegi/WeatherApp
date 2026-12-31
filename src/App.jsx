@@ -63,11 +63,7 @@ export default function App() {
     if (!navigator.geolocation) { setError("Location is not supported by this browser."); return; }
     setBusy(true); setError("");
     navigator.geolocation.getCurrentPosition(async ({ coords }) => {
-      try {
-        const r = await fetch("https://geocoding-api.open-meteo.com/v1/reverse?latitude=" + coords.latitude + "&longitude=" + coords.longitude + "&language=en&format=json");
-        const d = await r.json(); const p = d.results?.[0];
-        await loadWeather({ name: p?.name || "Your location", country: p?.country || "", latitude: coords.latitude, longitude: coords.longitude });
-      } catch { await loadWeather({ name: "Your location", country: "", latitude: coords.latitude, longitude: coords.longitude }); }
+      await loadWeather({ name: "Your location", country: "", latitude: coords.latitude, longitude: coords.longitude });
     }, () => { setBusy(false); setError("Location permission was denied. Search for a city instead."); });
   };
 
@@ -77,8 +73,9 @@ export default function App() {
   const info = current ? weatherInfo(current.weather_code, current.is_day) : weatherInfo(0);
   const Icon = info.Icon;
   const hourly = weather?.hourly;
-  const startHour = hourly ? hourly.time.findIndex(t => new Date(t).getTime() >= Date.now()) : 0;
-  const hourlyItems = hourly && hourly.time.slice(Math.max(0, startHour), Math.max(0, startHour) + 12).map((t, i) => ({ time: t, temp: hourly.temperature_2m[Math.max(0, startHour) + i], code: hourly.weather_code[Math.max(0, startHour) + i], rain: hourly.precipitation_probability[Math.max(0, startHour) + i] }));
+  const foundHour = hourly ? hourly.time.findIndex(t => new Date(t).getTime() >= Date.now()) : 0;
+  const startHour = foundHour < 0 ? Math.max(0, (hourly?.time.length || 1) - 1) : foundHour;
+  const hourlyItems = hourly && hourly.time.slice(startHour, startHour + 12).map((t, i) => ({ time: t, temp: hourly.temperature_2m[startHour + i], code: hourly.weather_code[startHour + i], rain: hourly.precipitation_probability[startHour + i] }));
 
   return <main className="shell">
     <header className="topbar">
